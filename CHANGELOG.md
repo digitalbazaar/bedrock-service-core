@@ -1,5 +1,10 @@
 # bedrock-service-core ChangeLog
 
+## 11.7.4 - 2026-12-dd
+
+### Fixed
+- Check and report a config's storage cost when creating a service object.
+
 ## 11.7.3 - 2026-11-20
 
 ### Changed
