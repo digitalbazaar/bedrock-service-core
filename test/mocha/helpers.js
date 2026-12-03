@@ -165,3 +165,12 @@ export async function createOAuth2Client({
   });
   return data;
 }
+
+export async function getOAuth2Clients({serviceObjectId, capabilityAgent}) {
+  const zcapClient = createZcapClient({capabilityAgent});
+  const {data} = await zcapClient.read({
+    url: `${serviceObjectId}/oauth2/clients`,
+    capability: createRootZcap({url: serviceObjectId})
+  });
+  return data;
+}
