@@ -1,5 +1,5 @@
 /*!
- * Copyright (c) 2018-2022 Digital Bazaar, Inc. All rights reserved.
+ * Copyright (c) 2018-2026 Digital Bazaar, Inc.
  */
 import cidrRegex from 'cidr-regex';
 
@@ -201,6 +201,41 @@ export const delegatedZcap = {
   }
 };
 export const postRevocationBody = {...delegatedZcap};
+
+export const createOAuth2ClientBody = {
+  title: 'Create OAuth2 Client Body',
+  type: 'object',
+  required: ['id', 'secretHash', 'allowedScopes'],
+  additionalProperties: false,
+  properties: {
+    // `@bedrock/oauth2-verifier` splits HTTP Basic credentials at the first
+    // `:`, so a client ID with one could never get an access token
+    id: {
+      title: 'OAuth2 Client ID',
+      type: 'string',
+      pattern: '^[^:]+$',
+      maxLength: 256
+    },
+    // base64url-encoded SHA-256 hash of the client secret
+    secretHash: {
+      title: 'OAuth2 Client Secret Hash',
+      type: 'string',
+      pattern: '^[A-Za-z0-9_-]{43}$'
+    },
+    // `read:/` and `write:/` are not allowed; they would grant access to the
+    // service object's config
+    allowedScopes: {
+      title: 'OAuth2 Client Allowed Scopes',
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'string',
+        pattern: '^(read|write):\\/[^\\/\\s]\\S*$',
+        maxLength: 4096
+      }
+    }
+  }
+};
 
 export const zcaps = {
   title: 'ZCAPs',
