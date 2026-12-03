@@ -164,5 +164,68 @@ describe('bedrock-service-core OAuth2 clients', () => {
       should.not.exist(result);
       err.data.type.should.equal('ValidationError');
     });
-  }); // end register client
+  });
+  describe('get clients', () => {
+    it('gets clients without their secret hashes', async () => {
+      const {id: serviceObjectId} = await helpers.createConfig(
+        {capabilityAgent, oauth2: true});
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId, capabilityAgent, id, secretHash,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await helpers.getOAuth2Clients(
+          {serviceObjectId, capabilityAgent});
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      result.results.should.have.length(1);
+      result.results[0].should.have.keys(['client', 'meta']);
+      result.results[0].client.should.eql({
+        id, audience: serviceObjectId, allowedScopes: ['read:/exchanges']
+      });
+    });
+    it('does not get clients of another service object', async () => {
+      const otherConfig = await helpers.createConfig(
+        {capabilityAgent, oauth2: true});
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId: config.id, capabilityAgent, id, secretHash,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await helpers.getOAuth2Clients(
+          {serviceObjectId: otherConfig.id, capabilityAgent});
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      result.results.should.have.length(0);
+    });
+    it('fails to get clients with an access token', async () => {
+      const accessToken = await helpers.getOAuth2AccessToken(
+        {configId: config.id, action: 'read', target: '/'});
+      let err;
+      let result;
+      try {
+        result = await httpClient.get(`${config.id}/oauth2/clients`, {
+          agent,
+          headers: {authorization: `Bearer ${accessToken}`}
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('NotAllowedError');
+    });
+  });
 });
