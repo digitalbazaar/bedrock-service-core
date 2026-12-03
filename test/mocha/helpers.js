@@ -1,7 +1,8 @@
 /*
- * Copyright (c) 2019-2024 Digital Bazaar, Inc. All rights reserved.
+ * Copyright (c) 2019-2026 Digital Bazaar, Inc.
  */
 import * as bedrock from '@bedrock/core';
+import {createHash, randomUUID} from 'node:crypto';
 import {importJWK, SignJWT} from 'jose';
 import {Ed25519Signature2020} from '@digitalbazaar/ed25519-signature-2020';
 import {getAppIdentity} from '@bedrock/app-identity';
@@ -141,4 +142,26 @@ export async function revokeDelegatedCapability({
     encodeURIComponent(capabilityToRevoke.id);
   const zcapClient = createZcapClient({invocationSigner});
   return zcapClient.write({url, json: capabilityToRevoke});
+}
+
+export function createRootZcap({url}) {
+  return `urn:zcap:root:${encodeURIComponent(url)}`;
+}
+
+export function createOAuth2ClientCredentials() {
+  const secretHash = createHash('sha256').update(randomUUID())
+    .digest('base64url');
+  return {id: randomUUID(), secretHash};
+}
+
+export async function createOAuth2Client({
+  serviceObjectId, capabilityAgent, id, secretHash, allowedScopes
+}) {
+  const zcapClient = createZcapClient({capabilityAgent});
+  const {data} = await zcapClient.write({
+    url: `${serviceObjectId}/oauth2/clients`,
+    capability: createRootZcap({url: serviceObjectId}),
+    json: {id, secretHash, allowedScopes}
+  });
+  return data;
 }
