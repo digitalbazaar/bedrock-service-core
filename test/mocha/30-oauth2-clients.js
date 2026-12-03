@@ -1,6 +1,7 @@
 /*!
  * Copyright (c) 2026 Digital Bazaar, Inc.
  */
+import * as bedrock from '@bedrock/core';
 import * as helpers from './helpers.js';
 import {agent} from '@bedrock/https-agent';
 import {CapabilityAgent} from '@digitalbazaar/webkms-client';
@@ -57,6 +58,31 @@ describe('bedrock-service-core OAuth2 clients', () => {
       assertNoError(err);
       should.exist(result);
       result.client.audience.should.equal(otherConfig.id);
+    });
+    it('adds client storage to meter usage', async () => {
+      const {id: meterId} = await helpers.createMeter(
+        {capabilityAgent, serviceName: 'alternative'});
+      const otherConfig = await helpers.createConfig(
+        {capabilityAgent, meterId, servicePath: '/alternatives'});
+      for(let i = 0; i < 2; ++i) {
+        const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+        await helpers.createOAuth2Client({
+          serviceObjectId: otherConfig.id, capabilityAgent, id, secretHash,
+          allowedScopes: ['read:/things']
+        });
+      }
+      let err;
+      let result;
+      try {
+        const url = `${bedrock.config.server.baseUri}/test-get-usage`;
+        result = await httpClient.post(url, {agent, json: {meterId}});
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      // 1 for the config, 100 from the test `addUsage`, and 1 per client
+      result.data.usage.storage.should.equal(103);
     });
     it('fails to register a client with a duplicate ID', async () => {
       const {id, secretHash} = helpers.createOAuth2ClientCredentials();
