@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@bedrock/app-identity": "^4.2.0",
-    "@bedrock/basic-authz-server-storage": "^1.1.0",
+    "@bedrock/basic-authz-server-storage": "^1.2.0",
     "@bedrock/core": "^6.3.0",
     "@bedrock/did-context": "^6.0.0",
     "@bedrock/did-io": "^10.5.0",

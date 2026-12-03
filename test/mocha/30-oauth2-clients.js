@@ -228,4 +228,73 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('NotAllowedError');
     });
   });
+  describe('remove client', () => {
+    it('removes a client', async () => {
+      const {id: serviceObjectId} = await helpers.createConfig(
+        {capabilityAgent, oauth2: true});
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId, capabilityAgent, id, secretHash,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await helpers.removeOAuth2Client(
+          {serviceObjectId, capabilityAgent, id});
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      result.status.should.equal(204);
+      const {results} = await helpers.getOAuth2Clients(
+        {serviceObjectId, capabilityAgent});
+      results.should.have.length(0);
+    });
+    it('fails to remove a client of another service object', async () => {
+      const otherConfig = await helpers.createConfig(
+        {capabilityAgent, oauth2: true});
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId: otherConfig.id, capabilityAgent, id, secretHash,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await helpers.removeOAuth2Client(
+          {serviceObjectId: config.id, capabilityAgent, id});
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.status.should.equal(404);
+      err.data.type.should.equal('NotFoundError');
+    });
+    it('fails to remove a client with an access token', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId: config.id, capabilityAgent, id, secretHash,
+        allowedScopes: ['read:/exchanges']
+      });
+      const accessToken = await helpers.getOAuth2AccessToken(
+        {configId: config.id, action: 'write', target: '/'});
+      let err;
+      let result;
+      try {
+        result = await httpClient.delete(
+          `${config.id}/oauth2/clients/${encodeURIComponent(id)}`, {
+            agent,
+            headers: {authorization: `Bearer ${accessToken}`}
+          });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('NotAllowedError');
+    });
+  });
 });

@@ -174,3 +174,15 @@ export async function getOAuth2Clients({serviceObjectId, capabilityAgent}) {
   });
   return data;
 }
+
+export async function removeOAuth2Client({
+  serviceObjectId, capabilityAgent, id
+}) {
+  const zcapClient = createZcapClient({capabilityAgent});
+  return zcapClient.request({
+    url: `${serviceObjectId}/oauth2/clients/${encodeURIComponent(id)}`,
+    capability: createRootZcap({url: serviceObjectId}),
+    method: 'delete',
+    action: 'write'
+  });
+}
