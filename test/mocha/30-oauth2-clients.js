@@ -1,0 +1,168 @@
+/*!
+ * Copyright (c) 2026 Digital Bazaar, Inc.
+ */
+import * as helpers from './helpers.js';
+import {agent} from '@bedrock/https-agent';
+import {CapabilityAgent} from '@digitalbazaar/webkms-client';
+import {httpClient} from '@digitalbazaar/http-client';
+
+describe('bedrock-service-core OAuth2 clients', () => {
+  let capabilityAgent;
+  let config;
+  before(async () => {
+    const secret = '53ad64ce-8e1d-11ec-bb12-10bf48838a41';
+    const handle = 'test';
+    capabilityAgent = await CapabilityAgent.fromSecret({secret, handle});
+    config = await helpers.createConfig({capabilityAgent, oauth2: true});
+  });
+  describe('register client', () => {
+    it('registers a client', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          allowedScopes: ['read:/exchanges', 'write:/exchanges']
+        });
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      result.should.eql({
+        client: {
+          id,
+          audience: config.id,
+          allowedScopes: ['read:/exchanges', 'write:/exchanges']
+        }
+      });
+    });
+    it('registers a client on another service', async () => {
+      const {id: meterId} = await helpers.createMeter(
+        {capabilityAgent, serviceName: 'alternative'});
+      const otherConfig = await helpers.createConfig(
+        {capabilityAgent, meterId, servicePath: '/alternatives'});
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: otherConfig.id, capabilityAgent, id, secretHash,
+          allowedScopes: ['read:/things']
+        });
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      result.client.audience.should.equal(otherConfig.id);
+    });
+    it('fails to register a client with a duplicate ID', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId: config.id, capabilityAgent, id, secretHash,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          allowedScopes: ['read:/exchanges']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.status.should.equal(409);
+      err.data.type.should.equal('DuplicateError');
+    });
+    it('fails to register a client with an access token', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const accessToken = await helpers.getOAuth2AccessToken(
+        {configId: config.id, action: 'write', target: '/'});
+      let err;
+      let result;
+      try {
+        result = await httpClient.post(`${config.id}/oauth2/clients`, {
+          agent,
+          headers: {authorization: `Bearer ${accessToken}`},
+          json: {id, secretHash, allowedScopes: ['read:/exchanges']}
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('NotAllowedError');
+    });
+    it('fails to register a client with another controller', async () => {
+      const capabilityAgent2 = await CapabilityAgent.fromSecret(
+        {secret: 's2', handle: 'h2'});
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent: capabilityAgent2,
+          id, secretHash, allowedScopes: ['read:/exchanges']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('NotAllowedError');
+    });
+    it('fails to register a client with "write:/" scope', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          allowedScopes: ['write:/']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('ValidationError');
+    });
+    it('fails to register a client with "read:/" scope', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          allowedScopes: ['read:/']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('ValidationError');
+    });
+    it('fails to register a client with a ":" in its ID', async () => {
+      const {secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent, id: 'urn:example',
+          secretHash, allowedScopes: ['read:/exchanges']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('ValidationError');
+    });
+  }); // end register client
+});
