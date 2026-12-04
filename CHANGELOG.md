@@ -6,7 +6,7 @@
 - Add routes to register, get, and remove a service object's named OAuth2
   clients.
 - Count OAuth2 clients toward a service object's meter storage.
-- Add peer dependency `@bedrock/basic-authz-server-storage@^1.2.0`.
+- Add peer dependency `@bedrock/basic-authz-server-storage@^1.3.0`.
 
 ## 11.7.4 - 2026-12-03
 
