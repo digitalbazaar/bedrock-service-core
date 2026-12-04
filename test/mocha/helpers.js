@@ -155,13 +155,14 @@ export function createOAuth2ClientCredentials() {
 }
 
 export async function createOAuth2Client({
-  serviceObjectId, capabilityAgent, id, secretHash, allowedScopes
+  serviceObjectId, capabilityAgent, id, name = 'Test Client', secretHash,
+  allowedScopes
 }) {
   const zcapClient = createZcapClient({capabilityAgent});
   const {data} = await zcapClient.write({
     url: `${serviceObjectId}/oauth2/clients`,
     capability: createRootZcap({url: serviceObjectId}),
-    json: {id, secretHash, allowedScopes}
+    json: {id, name, secretHash, allowedScopes}
   });
   return data;
 }
