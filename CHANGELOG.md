@@ -9,7 +9,7 @@
 
 ### Changed
 - **BREAKING**: Add peer dependency
-  `@bedrock/basic-authz-server-storage@^1.2.0`.
+  `@bedrock/basic-authz-server-storage@^1.3.0`.
 
 ## 11.7.3 - 2026-11-20
 
