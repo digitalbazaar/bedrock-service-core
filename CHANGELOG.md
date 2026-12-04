@@ -3,7 +3,8 @@
 ## 12.0.0 - 2026-12-dd
 
 ### Added
-- Add routes to register, get, and remove a service object's OAuth2 clients.
+- Add routes to register, get, and remove a service object's named OAuth2
+  clients.
 - Count OAuth2 clients toward a service object's meter storage.
 
 ### Changed
