@@ -205,7 +205,7 @@ export const postRevocationBody = {...delegatedZcap};
 export const createOAuth2ClientBody = {
   title: 'Create OAuth2 Client Body',
   type: 'object',
-  required: ['id', 'secretHash', 'allowedScopes'],
+  required: ['id', 'name', 'secretHash', 'allowedScopes'],
   additionalProperties: false,
   properties: {
     // `@bedrock/oauth2-verifier` splits HTTP Basic credentials at the first
@@ -215,6 +215,12 @@ export const createOAuth2ClientBody = {
       type: 'string',
       pattern: '^[^:]+$',
       maxLength: 256
+    },
+    name: {
+      title: 'OAuth2 Client Name',
+      type: 'string',
+      minLength: 1,
+      maxLength: 64
     },
     // base64url-encoded SHA-256 hash of the client secret
     secretHash: {

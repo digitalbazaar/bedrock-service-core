@@ -23,8 +23,8 @@ describe('bedrock-service-core OAuth2 clients', () => {
       let result;
       try {
         result = await helpers.createOAuth2Client({
-          serviceObjectId: config.id, capabilityAgent, id, secretHash,
-          allowedScopes: ['read:/exchanges', 'write:/exchanges']
+          serviceObjectId: config.id, capabilityAgent, id, name: 'My App',
+          secretHash, allowedScopes: ['read:/exchanges', 'write:/exchanges']
         });
       } catch(e) {
         err = e;
@@ -34,6 +34,7 @@ describe('bedrock-service-core OAuth2 clients', () => {
       result.should.eql({
         client: {
           id,
+          name: 'My App',
           audience: config.id,
           allowedScopes: ['read:/exchanges', 'write:/exchanges']
         }
@@ -115,7 +116,10 @@ describe('bedrock-service-core OAuth2 clients', () => {
         result = await httpClient.post(`${config.id}/oauth2/clients`, {
           agent,
           headers: {authorization: `Bearer ${accessToken}`},
-          json: {id, secretHash, allowedScopes: ['read:/exchanges']}
+          json: {
+            id, name: 'Test Client', secretHash,
+            allowedScopes: ['read:/exchanges']
+          }
         });
       } catch(e) {
         err = e;
@@ -190,6 +194,40 @@ describe('bedrock-service-core OAuth2 clients', () => {
       should.not.exist(result);
       err.data.type.should.equal('ValidationError');
     });
+    it('fails to register a client with an empty name', async () => {
+      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      let err;
+      let result;
+      try {
+        result = await helpers.createOAuth2Client({
+          serviceObjectId: config.id, capabilityAgent, id, name: '',
+          secretHash, allowedScopes: ['read:/exchanges']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('ValidationError');
+    });
+    it('fails to register a client with a name that is too long',
+      async () => {
+        const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+        let err;
+        let result;
+        try {
+          result = await helpers.createOAuth2Client({
+            serviceObjectId: config.id, capabilityAgent, id,
+            name: 'a'.repeat(65), secretHash,
+            allowedScopes: ['read:/exchanges']
+          });
+        } catch(e) {
+          err = e;
+        }
+        should.exist(err);
+        should.not.exist(result);
+        err.data.type.should.equal('ValidationError');
+      });
   });
   describe('get clients', () => {
     it('gets clients without their secret hashes', async () => {
@@ -213,8 +251,36 @@ describe('bedrock-service-core OAuth2 clients', () => {
       result.results.should.have.length(1);
       result.results[0].should.have.keys(['client', 'meta']);
       result.results[0].client.should.eql({
-        id, audience: serviceObjectId, allowedScopes: ['read:/exchanges']
+        id, name: 'Test Client', audience: serviceObjectId,
+        allowedScopes: ['read:/exchanges']
       });
+      result.results[0].meta.should.have.keys(['created']);
+    });
+    it('gets clients in the order they were registered', async () => {
+      const {id: serviceObjectId} = await helpers.createConfig(
+        {capabilityAgent, oauth2: true});
+      const first = helpers.createOAuth2ClientCredentials();
+      const second = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId, capabilityAgent, ...first,
+        allowedScopes: ['read:/exchanges']
+      });
+      await helpers.createOAuth2Client({
+        serviceObjectId, capabilityAgent, ...second,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await helpers.getOAuth2Clients(
+          {serviceObjectId, capabilityAgent});
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      result.results.map(({client}) => client.id).should.eql(
+        [first.id, second.id]);
     });
     it('does not get clients of another service object', async () => {
       const otherConfig = await helpers.createConfig(
