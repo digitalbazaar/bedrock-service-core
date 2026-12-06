@@ -1,6 +1,6 @@
 # bedrock-service-core ChangeLog
 
-## 11.8.0 - 2026-12-dd
+## 11.8.0 - 2026-12-06
 
 ### Added
 - Add routes to register, get, and remove a service object's named OAuth2
