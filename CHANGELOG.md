@@ -1,5 +1,10 @@
 # bedrock-service-core ChangeLog
 
+## 11.8.1 - 2026-12-dd
+
+### Fixed
+- Accept an OAuth2 client's `secret`; hash and store on server.
+
 ## 11.8.0 - 2026-12-06
 
 ### Added
