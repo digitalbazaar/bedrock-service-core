@@ -5,6 +5,8 @@ import * as bedrock from '@bedrock/core';
 import * as helpers from './helpers.js';
 import {agent} from '@bedrock/https-agent';
 import {CapabilityAgent} from '@digitalbazaar/webkms-client';
+import {clients} from '@bedrock/basic-authz-server-storage';
+import {createHash} from 'node:crypto';
 import {httpClient} from '@digitalbazaar/http-client';
 
 describe('bedrock-service-core OAuth2 clients', () => {
@@ -18,13 +20,13 @@ describe('bedrock-service-core OAuth2 clients', () => {
   });
   describe('register client', () => {
     it('registers a client', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
           serviceObjectId: config.id, capabilityAgent, id, name: 'My App',
-          secretHash, allowedScopes: ['read:/exchanges', 'write:/exchanges']
+          secret, allowedScopes: ['read:/exchanges', 'write:/exchanges']
         });
       } catch(e) {
         err = e;
@@ -40,17 +42,36 @@ describe('bedrock-service-core OAuth2 clients', () => {
         }
       });
     });
+    it('stores only a hash of the secret', async () => {
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
+      await helpers.createOAuth2Client({
+        serviceObjectId: config.id, capabilityAgent, id, secret,
+        allowedScopes: ['read:/exchanges']
+      });
+      let err;
+      let result;
+      try {
+        result = await clients.get({id});
+      } catch(e) {
+        err = e;
+      }
+      assertNoError(err);
+      should.exist(result);
+      should.not.exist(result.client.secret);
+      result.client.secretHash.should.equal(
+        createHash('sha256').update(secret).digest('base64url'));
+    });
     it('registers a client on another service', async () => {
       const {id: meterId} = await helpers.createMeter(
         {capabilityAgent, serviceName: 'alternative'});
       const otherConfig = await helpers.createConfig(
         {capabilityAgent, meterId, servicePath: '/alternatives'});
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
-          serviceObjectId: otherConfig.id, capabilityAgent, id, secretHash,
+          serviceObjectId: otherConfig.id, capabilityAgent, id, secret,
           allowedScopes: ['read:/things']
         });
       } catch(e) {
@@ -66,9 +87,9 @@ describe('bedrock-service-core OAuth2 clients', () => {
       const otherConfig = await helpers.createConfig(
         {capabilityAgent, meterId, servicePath: '/alternatives'});
       for(let i = 0; i < 2; ++i) {
-        const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+        const {id, secret} = helpers.createOAuth2ClientCredentials();
         await helpers.createOAuth2Client({
-          serviceObjectId: otherConfig.id, capabilityAgent, id, secretHash,
+          serviceObjectId: otherConfig.id, capabilityAgent, id, secret,
           allowedScopes: ['read:/things']
         });
       }
@@ -86,16 +107,16 @@ describe('bedrock-service-core OAuth2 clients', () => {
       result.data.usage.storage.should.equal(103);
     });
     it('fails to register a client with a duplicate ID', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       await helpers.createOAuth2Client({
-        serviceObjectId: config.id, capabilityAgent, id, secretHash,
+        serviceObjectId: config.id, capabilityAgent, id, secret,
         allowedScopes: ['read:/exchanges']
       });
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
-          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          serviceObjectId: config.id, capabilityAgent, id, secret,
           allowedScopes: ['read:/exchanges']
         });
       } catch(e) {
@@ -107,7 +128,7 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('DuplicateError');
     });
     it('fails to register a client with an access token', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       const accessToken = await helpers.getOAuth2AccessToken(
         {configId: config.id, action: 'write', target: '/'});
       let err;
@@ -117,7 +138,7 @@ describe('bedrock-service-core OAuth2 clients', () => {
           agent,
           headers: {authorization: `Bearer ${accessToken}`},
           json: {
-            id, name: 'Test Client', secretHash,
+            id, name: 'Test Client', secret,
             allowedScopes: ['read:/exchanges']
           }
         });
@@ -131,13 +152,13 @@ describe('bedrock-service-core OAuth2 clients', () => {
     it('fails to register a client with another controller', async () => {
       const capabilityAgent2 = await CapabilityAgent.fromSecret(
         {secret: 's2', handle: 'h2'});
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
           serviceObjectId: config.id, capabilityAgent: capabilityAgent2,
-          id, secretHash, allowedScopes: ['read:/exchanges']
+          id, secret, allowedScopes: ['read:/exchanges']
         });
       } catch(e) {
         err = e;
@@ -147,12 +168,12 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('NotAllowedError');
     });
     it('fails to register a client with "write:/" scope', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
-          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          serviceObjectId: config.id, capabilityAgent, id, secret,
           allowedScopes: ['write:/']
         });
       } catch(e) {
@@ -163,12 +184,12 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('ValidationError');
     });
     it('fails to register a client with "read:/" scope', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
-          serviceObjectId: config.id, capabilityAgent, id, secretHash,
+          serviceObjectId: config.id, capabilityAgent, id, secret,
           allowedScopes: ['read:/']
         });
       } catch(e) {
@@ -179,13 +200,33 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('ValidationError');
     });
     it('fails to register a client with a ":" in its ID', async () => {
-      const {secretHash} = helpers.createOAuth2ClientCredentials();
+      const {secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
           serviceObjectId: config.id, capabilityAgent, id: 'urn:example',
-          secretHash, allowedScopes: ['read:/exchanges']
+          secret, allowedScopes: ['read:/exchanges']
+        });
+      } catch(e) {
+        err = e;
+      }
+      should.exist(err);
+      should.not.exist(result);
+      err.data.type.should.equal('ValidationError');
+    });
+    it('fails to register a client with a secret hash', async () => {
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
+      const secretHash = createHash('sha256').update(secret)
+        .digest('base64url');
+      const zcapClient = helpers.createZcapClient({capabilityAgent});
+      let err;
+      let result;
+      try {
+        result = await zcapClient.write({
+          url: `${config.id}/oauth2/clients`,
+          capability: helpers.createRootZcap({url: config.id}),
+          json: {id, secretHash, allowedScopes: ['read:/exchanges']}
         });
       } catch(e) {
         err = e;
@@ -195,13 +236,13 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('ValidationError');
     });
     it('fails to register a client with an empty name', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       let err;
       let result;
       try {
         result = await helpers.createOAuth2Client({
           serviceObjectId: config.id, capabilityAgent, id, name: '',
-          secretHash, allowedScopes: ['read:/exchanges']
+          secret, allowedScopes: ['read:/exchanges']
         });
       } catch(e) {
         err = e;
@@ -212,13 +253,13 @@ describe('bedrock-service-core OAuth2 clients', () => {
     });
     it('fails to register a client with a name that is too long',
       async () => {
-        const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+        const {id, secret} = helpers.createOAuth2ClientCredentials();
         let err;
         let result;
         try {
           result = await helpers.createOAuth2Client({
             serviceObjectId: config.id, capabilityAgent, id,
-            name: 'a'.repeat(65), secretHash,
+            name: 'a'.repeat(65), secret,
             allowedScopes: ['read:/exchanges']
           });
         } catch(e) {
@@ -233,9 +274,9 @@ describe('bedrock-service-core OAuth2 clients', () => {
     it('gets clients without their secret hashes', async () => {
       const {id: serviceObjectId} = await helpers.createConfig(
         {capabilityAgent, oauth2: true});
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       await helpers.createOAuth2Client({
-        serviceObjectId, capabilityAgent, id, secretHash,
+        serviceObjectId, capabilityAgent, id, secret,
         allowedScopes: ['read:/exchanges']
       });
       let err;
@@ -285,9 +326,9 @@ describe('bedrock-service-core OAuth2 clients', () => {
     it('does not get clients of another service object', async () => {
       const otherConfig = await helpers.createConfig(
         {capabilityAgent, oauth2: true});
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       await helpers.createOAuth2Client({
-        serviceObjectId: config.id, capabilityAgent, id, secretHash,
+        serviceObjectId: config.id, capabilityAgent, id, secret,
         allowedScopes: ['read:/exchanges']
       });
       let err;
@@ -324,9 +365,9 @@ describe('bedrock-service-core OAuth2 clients', () => {
     it('removes a client', async () => {
       const {id: serviceObjectId} = await helpers.createConfig(
         {capabilityAgent, oauth2: true});
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       await helpers.createOAuth2Client({
-        serviceObjectId, capabilityAgent, id, secretHash,
+        serviceObjectId, capabilityAgent, id, secret,
         allowedScopes: ['read:/exchanges']
       });
       let err;
@@ -347,9 +388,9 @@ describe('bedrock-service-core OAuth2 clients', () => {
     it('fails to remove a client of another service object', async () => {
       const otherConfig = await helpers.createConfig(
         {capabilityAgent, oauth2: true});
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       await helpers.createOAuth2Client({
-        serviceObjectId: otherConfig.id, capabilityAgent, id, secretHash,
+        serviceObjectId: otherConfig.id, capabilityAgent, id, secret,
         allowedScopes: ['read:/exchanges']
       });
       let err;
@@ -366,9 +407,9 @@ describe('bedrock-service-core OAuth2 clients', () => {
       err.data.type.should.equal('NotFoundError');
     });
     it('fails to remove a client with an access token', async () => {
-      const {id, secretHash} = helpers.createOAuth2ClientCredentials();
+      const {id, secret} = helpers.createOAuth2ClientCredentials();
       await helpers.createOAuth2Client({
-        serviceObjectId: config.id, capabilityAgent, id, secretHash,
+        serviceObjectId: config.id, capabilityAgent, id, secret,
         allowedScopes: ['read:/exchanges']
       });
       const accessToken = await helpers.getOAuth2AccessToken(

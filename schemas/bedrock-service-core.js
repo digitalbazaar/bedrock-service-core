@@ -205,7 +205,7 @@ export const postRevocationBody = {...delegatedZcap};
 export const createOAuth2ClientBody = {
   title: 'Create OAuth2 Client Body',
   type: 'object',
-  required: ['id', 'secretHash', 'allowedScopes'],
+  required: ['id', 'secret', 'allowedScopes'],
   additionalProperties: false,
   properties: {
     // `@bedrock/oauth2-verifier` splits HTTP Basic credentials at the first
@@ -222,11 +222,11 @@ export const createOAuth2ClientBody = {
       minLength: 1,
       maxLength: 64
     },
-    // base64url-encoded SHA-256 hash of the client secret
-    secretHash: {
-      title: 'OAuth2 Client Secret Hash',
+    // hashed before storage; never stored or returned
+    secret: {
+      title: 'OAuth2 Client Secret',
       type: 'string',
-      pattern: '^[A-Za-z0-9_-]{43}$'
+      maxLength: 4096
     },
     // `read:/` and `write:/` are not allowed; they would grant access to the
     // service object's config

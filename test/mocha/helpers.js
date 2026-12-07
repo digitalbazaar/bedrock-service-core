@@ -2,13 +2,13 @@
  * Copyright (c) 2019-2026 Digital Bazaar, Inc.
  */
 import * as bedrock from '@bedrock/core';
-import {createHash, randomUUID} from 'node:crypto';
 import {importJWK, SignJWT} from 'jose';
 import {Ed25519Signature2020} from '@digitalbazaar/ed25519-signature-2020';
 import {getAppIdentity} from '@bedrock/app-identity';
 import {httpClient} from '@digitalbazaar/http-client';
 import {httpsAgent} from '@bedrock/https-agent';
 import {mockData} from './mock.data.js';
+import {randomUUID} from 'node:crypto';
 import {ZcapClient} from '@digitalbazaar/ezcap';
 
 export async function createMeter({
@@ -149,20 +149,18 @@ export function createRootZcap({url}) {
 }
 
 export function createOAuth2ClientCredentials() {
-  const secretHash = createHash('sha256').update(randomUUID())
-    .digest('base64url');
-  return {id: randomUUID(), secretHash};
+  return {id: randomUUID(), secret: randomUUID()};
 }
 
 export async function createOAuth2Client({
-  serviceObjectId, capabilityAgent, id, name = 'Test Client', secretHash,
+  serviceObjectId, capabilityAgent, id, name = 'Test Client', secret,
   allowedScopes
 }) {
   const zcapClient = createZcapClient({capabilityAgent});
   const {data} = await zcapClient.write({
     url: `${serviceObjectId}/oauth2/clients`,
     capability: createRootZcap({url: serviceObjectId}),
-    json: {id, name, secretHash, allowedScopes}
+    json: {id, name, secret, allowedScopes}
   });
   return data;
 }
