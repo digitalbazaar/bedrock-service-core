@@ -1,5 +1,11 @@
 # bedrock-service-core ChangeLog
 
+## 11.9.0 - 2026-12-dd
+
+### Changed
+- Report service operation counts as `compute`. Continue accepting
+  deprecated `operations` inputs.
+
 ## 11.8.1 - 2026-12-07
 
 ### Fixed
