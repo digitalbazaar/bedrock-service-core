@@ -6,6 +6,8 @@ import * as helpers from './helpers.js';
 import {agent} from '@bedrock/https-agent';
 import {CapabilityAgent} from '@digitalbazaar/webkms-client';
 import {httpClient} from '@digitalbazaar/http-client';
+import {metering} from '@bedrock/service-core';
+import {meters} from '@bedrock/meter-usage-reporter';
 import {mockData} from './mock.data.js';
 
 describe('bedrock-service-core HTTP API', () => {
@@ -243,6 +245,29 @@ describe('bedrock-service-core HTTP API', () => {
         result.data.should.have.keys(['usage', 'configIds']);
         result.data.configIds.should.include(configId);
         result.data.usage.storage.should.be.above(100);
+        result.data.usage.operations.should.equal(7);
+      });
+    });
+
+    describe('report operation usage', () => {
+      it('accepts operations and gives precedence to compute', async () => {
+        let err;
+        let result;
+        try {
+          const {id: meterId} = await helpers.createMeter({capabilityAgent});
+          await meters.upsert({id: meterId, serviceType: 'example'});
+          const req = {serviceObject: {config: {meterId}}};
+
+          metering.reportOperationUsage({req, operations: 7});
+          metering.reportOperationUsage({req, operations: 7, compute: 0});
+          await meters._flushUseCache();
+          result = await meters.get({id: meterId});
+        } catch(e) {
+          err = e;
+        }
+        assertNoError(err);
+        should.exist(result);
+        result.meter.usage.compute.should.equal(7);
       });
     });
 

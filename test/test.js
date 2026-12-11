@@ -85,6 +85,7 @@ bedrock.events.on('bedrock.init', async () => {
         signal: new AbortController().signal,
         async addUsage({config, usage}) {
           usage.storage += 100;
+          usage.operations += 7;
           configIds.push(config.id);
         }
       });
