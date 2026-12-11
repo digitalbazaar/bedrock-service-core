@@ -5,6 +5,7 @@
 ### Changed
 - Report service operation counts as `compute`. Continue accepting
   deprecated `operations` inputs.
+- Require `@bedrock/meter-usage-reporter@10.4.0`.
 
 ## 11.8.1 - 2026-12-07
 
